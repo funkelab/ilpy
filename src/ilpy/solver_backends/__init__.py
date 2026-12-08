@@ -142,7 +142,9 @@ def _gurobi_license_problem() -> str | Exception | None:
                 "only the size-limited license bundled with `gurobipy` was found "
                 "(use `Preference.GurobiRestricted` for small problems)"
             )
-        return e
+        # drop the traceback: it keeps the probe's Env/Model alive in the cache,
+        # and freeing them after gurobipy is torn down segfaults at shutdown
+        return e.with_traceback(None)
     except Exception as e:
-        return e
+        return e.with_traceback(None)
     return None
