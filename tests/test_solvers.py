@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 # - `gurobi` needs a full license
 # - `gurobi-restricted` needs at least the bundled/size-limited pip license
 #   (which is poisoned if GRB_LICENSE_FILE is set but points to a stale file)
-from ilpy.solver_backends import create_solver_backend
+from ilpy.solver_backends import _gurobi_license_problem, create_solver_backend
 
 gu_marks = []
 try:
@@ -453,3 +453,16 @@ def test_solver_is_freed(preference: ilpy.Preference) -> None:
     del solver
     gc.collect()
     assert ref() is None
+
+
+def test_license_problem_drops_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
+    gp = pytest.importorskip("gurobipy")
+    try:
+        for error in (gp.GurobiError(10009, "License expired"), OSError("boom")):
+            monkeypatch.setattr(gp, "Env", Mock(side_effect=error))
+            _gurobi_license_problem.cache_clear()
+            problem = _gurobi_license_problem()
+            assert problem is error
+            assert problem.__traceback__ is None
+    finally:
+        _gurobi_license_problem.cache_clear()
